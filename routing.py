@@ -59,3 +59,18 @@ for i in range(1, n):
 
 model.optimize()
 print("Toplam mesafe (km):", model.ObjVal)
+
+
+current = 0
+route = [0]
+
+while True:
+    for j in range(n):
+        if x[current, j].X > 0.5:
+            route.append(j)
+            current = j
+            break          
+    if current == 0: 
+        break
+
+print([df.loc[k, "name"] for k in route])
