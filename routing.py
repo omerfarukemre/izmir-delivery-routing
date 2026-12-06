@@ -130,3 +130,39 @@ print("Nearest-neighbor route:", " -> ".join(df.loc[k, "name"] for k in nn_route
 print("Nearest-neighbor distance (km):", round(nn_cost, 2))
 print("Gurobi optimum (km):", round(model.ObjVal, 2))
 print("Improvement over nearest neighbor (%):", round((nn_cost - model.ObjVal) / nn_cost * 100, 1))
+
+# 7. Plan on straight-line distances, then measure the tour on real roads
+hm = gp.Model("tsp_straight")
+hm.Params.OutputFlag = 0
+hx = hm.addVars(n, n, vtype=GRB.BINARY)
+hu = hm.addVars(range(1, n), lb=1, ub=n - 1)
+
+for i in range(n):
+    hm.addConstr(hx[i, i] == 0)
+    hm.addConstr(gp.quicksum(hx[i, j] for j in range(n)) == 1)
+    hm.addConstr(gp.quicksum(hx[j, i] for j in range(n)) == 1)
+for i in range(1, n):
+    for j in range(1, n):
+        if i != j:
+            hm.addConstr(hu[i] - hu[j] + (n - 1) * hx[i, j] <= n - 2)
+
+hm.setObjective(
+    gp.quicksum(dist_hav[i][j] * hx[i, j] for i in range(n) for j in range(n)),
+    GRB.MINIMIZE,
+)
+hm.optimize()
+
+hav_route = [0]
+cur = 0
+while True:
+    for j in range(n):
+        if hx[cur, j].X > 0.5:
+            hav_route.append(j)
+            cur = j
+            break
+    if cur == 0:
+        break
+
+hav_road_cost = sum(dist[hav_route[k]][hav_route[k + 1]] for k in range(len(hav_route) - 1))
+print("Straight-line-optimal tour, measured on roads (km):", round(hav_road_cost, 2))
+print("Extra distance vs. road-optimal tour (%):", round((hav_road_cost - model.ObjVal) / model.ObjVal * 100, 1))
